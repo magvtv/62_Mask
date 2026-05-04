@@ -1,0 +1,704 @@
+openapi: 3.0.3
+info:
+  title: Mask API
+  description: API for the Mask anonymous truth web app
+  version: 0.1.0
+  contact:
+    name: Mask Team
+
+servers:
+  - url: http://localhost:5000/api
+    description: Development server
+  - url: https://api.mask.com/api
+    description: Production server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Check if the API is running
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  message:
+                    type: string
+
+  /auth/register:
+    post:
+      summary: Register a new user
+      description: Create an anonymous user account using device fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deviceFingerprint:
+                  type: string
+              required:
+                - deviceFingerprint
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+
+  /auth/refresh:
+    post:
+      summary: Refresh JWT token
+      description: Refresh an expired JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+                - token
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+
+  /auth/logout:
+    post:
+      summary: Logout user
+      description: Invalidate the user's session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+
+  /users/me:
+    get:
+      summary: Get current user
+      description: Get the current user's profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/alias:
+    put:
+      summary: Update user alias
+      description: Update the user's alias (one-time change only)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customAlias:
+                  type: string
+                  minLength: 3
+                  maxLength: 20
+              required:
+                - customAlias
+      responses:
+        '200':
+          description: Alias updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/me:
+    delete:
+      summary: Delete user account
+      description: Request account deletion (30-day grace period)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Account deletion requested
+
+  /rooms:
+    get:
+      summary: List public rooms
+      description: Get a list of all public rooms
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: List of rooms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rooms:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Room'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+
+    post:
+      summary: Create a room
+      description: Create a new room
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                type:
+                  type: string
+                  enum: [public, closed]
+              required:
+                - name
+                - type
+      responses:
+        '201':
+          description: Room created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+
+  /rooms/{code}:
+    get:
+      summary: Get room details
+      description: Get details of a specific room
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Room details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+
+    post:
+      summary: Join a room
+      description: Join a room using its code
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Joined room successfully
+
+    delete:
+      summary: Leave a room
+      description: Leave a room
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Left room successfully
+
+  /rooms/{code}/delete:
+    delete:
+      summary: Delete a room
+      description: Delete a room (creator only)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Room deleted successfully
+
+  /rooms/{code}/messages:
+    get:
+      summary: Get room messages
+      description: Get messages from a room
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  total:
+                    type: integer
+
+    post:
+      summary: Send a message
+      description: Send a message to a room
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetAlias:
+                  type: string
+                content:
+                  type: string
+                ephemeral:
+                  type: string
+                  enum: [24h, 7d, 30d]
+              required:
+                - targetAlias
+                - content
+      responses:
+        '201':
+          description: Message sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /messages/{id}:
+    put:
+      summary: Edit a message
+      description: Edit a message (5-minute window)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+              required:
+                - content
+      responses:
+        '200':
+          description: Message edited successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+    delete:
+      summary: Delete a message
+      description: Delete a message
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Message deleted successfully
+
+  /dashboard/messages:
+    get:
+      summary: Get dashboard messages
+      description: Get all messages sent about the current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  total:
+                    type: integer
+
+  /dashboard/analytics:
+    get:
+      summary: Get dashboard analytics
+      description: Get analytics for the current user
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User analytics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+
+  /dashboard/timeline:
+    get:
+      summary: Get message timeline
+      description: Get a timeline of messages received
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Timeline data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeline:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        count:
+                          type: integer
+
+  /reports:
+    post:
+      summary: Report a message
+      description: Report a message for moderation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+                reason:
+                  type: string
+              required:
+                - messageId
+                - reason
+      responses:
+        '201':
+          description: Report submitted
+
+    get:
+      summary: List reports
+      description: List all reports (moderators only)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, reviewed, dismissed]
+      responses:
+        '200':
+          description: List of reports
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reports:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
+
+  /reports/{id}:
+    put:
+      summary: Update report status
+      description: Update the status of a report (moderators only)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [pending, reviewed, dismissed]
+              required:
+                - status
+      responses:
+        '200':
+          description: Report updated
+
+  /moderation/shadowban:
+    post:
+      summary: Shadowban a user
+      description: Shadowban a user (moderators only)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+                duration:
+                  type: string
+                  enum: [7d, 30d, permanent]
+                reason:
+                  type: string
+              required:
+                - userId
+                - duration
+      responses:
+        '200':
+          description: User shadowbanned
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        _id:
+          type: string
+        alias:
+          type: string
+        customAlias:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastActive:
+          type: string
+          format: date-time
+        isShadowbanned:
+          type: boolean
+        karma:
+          type: integer
+        badges:
+          type: array
+          items:
+            type: string
+
+    Room:
+      type: object
+      properties:
+        _id:
+          type: string
+        roomCode:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [public, closed]
+        creatorId:
+          type: string
+        memberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+
+    Message:
+      type: object
+      properties:
+        _id:
+          type: string
+        roomId:
+          type: string
+        targetAlias:
+          type: string
+        content:
+          type: string
+        tone:
+          type: string
+        toxicityScore:
+          type: number
+        isFlagged:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+        upvotes:
+          type: integer
+        downvotes:
+          type: integer
+
+    Report:
+      type: object
+      properties:
+        _id:
+          type: string
+        messageId:
+          type: string
+        reporterId:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [pending, reviewed, dismissed]
+        createdAt:
+          type: string
+          format: date-time
+
+    Analytics:
+      type: object
+      properties:
+        messagesReceived:
+          type: integer
+        toneDistribution:
+          type: object
+          properties:
+            supportive:
+              type: integer
+            sarcastic:
+              type: integer
+            neutral:
+              type: integer
+            flirty:
+              type: integer
+            critical:
+              type: integer
+        wordFrequency:
+          type: array
+          items:
+            type: object
+            properties:
+              word:
+                type: string
+              count:
+                type: integer
