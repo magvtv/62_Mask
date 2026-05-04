@@ -1,0 +1,29 @@
+{
+  "root": true,
+  "ignorePatterns": ["node_modules/", "dist/", "build/"],
+  "overrides": [
+    {
+      "files": ["frontend/**/*.{ts,tsx}"],
+      "extends": ["eslint:recommended", "plugin:@typescript-eslint/recommended", "plugin:react-hooks/recommended"],
+      "parser": "@typescript-eslint/parser",
+      "plugins": ["react-refresh"],
+      "rules": {
+        "react-refresh/only-export-components": ["warn", { "allowConstantExport": true }],
+        "@typescript-eslint/no-unused-vars": "warn"
+      }
+    },
+    {
+      "files": ["backend/**/*.ts"],
+      "extends": ["eslint:recommended", "plugin:@typescript-eslint/recommended"],
+      "parser": "@typescript-eslint/parser",
+      "rules": {
+        "@typescript-eslint/no-unused-vars": "warn",
+        "@typescript-eslint/no-explicit-any": "warn"
+      },
+      "env": {
+        "node": true,
+        "es2022": true
+      }
+    }
+  ]
+}
